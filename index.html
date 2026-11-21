@@ -301,6 +301,7 @@ function route(db, req) {
       var s2 = findSession(db, d.id);
       if (EDITABLE.indexOf(s2.status) < 0) throw new Error('Session is locked (' + s2.status + ')');
       if (d.assign !== undefined) s2.assign = JSON.stringify(d.assign);
+      if (d.assignPatch) { var cur2 = toJson(s2.assign, {}); d.assignPatch.forEach(function (p) { if (!p || !p.b || ['c', 'k', 'e'].indexOf(p.r) < 0) return; cur2[p.b] = cur2[p.b] || {}; cur2[p.b][p.r] = String(p.v || '').trim(); }); s2.assign = JSON.stringify(cur2); }
       if (d.notes !== undefined) s2.notes = d.notes;
       if (d.preId !== undefined) s2.preId = d.preId;
       db.upsert('Sessions', 'id', [s2]);
@@ -786,11 +787,11 @@ function tabPrint() {
     $('#pvX').onclick = closeModal;
   });
   let asgBusy = Promise.resolve();
-  const asgSave = () => { asgBusy = asgBusy.then(async () => { const assign = JSON.parse(JSON.stringify(S.session.assign || {})); document.querySelectorAll('input[data-b],select[data-b]').forEach(i => { const b = i.dataset.b; assign[b] = assign[b] || {}; assign[b][i.dataset.r] = i.value === '__new' ? '' : i.value.trim(); }); try { const r = await run('saveMeta', {id:s.id, assign}); S.session = r; toast('Names saved'); } catch (e) {} }); };
-  document.querySelectorAll('input[data-b],select[data-b]').forEach(i => { i.onchange = () => { if (i.value === '__new') { const nm = (prompt('Full name:') || '').trim(); if (!nm) { i.value = (S.session.assign[i.dataset.b] || {})[i.dataset.r] || ''; return; } document.querySelectorAll('select[data-b]').forEach(sx => { if (![...sx.options].some(o => o.value === nm || o.textContent === nm)) { const o = document.createElement('option'); o.textContent = nm; sx.insertBefore(o, sx.querySelector('option[value=__new]')); } }); i.value = nm; } asgSave(); }; });
+  const asgSave = (b, r, v) => { asgBusy = asgBusy.then(async () => { try { const x = await run('saveMeta', {id:s.id, assignPatch:[{b, r, v}]}); S.session = x; toast('Name saved'); } catch (e) {} }); };
+  document.querySelectorAll('input[data-b],select[data-b]').forEach(i => { i.onchange = () => { if (i.value === '__new') { const nm = (prompt('Full name:') || '').trim(); if (!nm) { i.value = (S.session.assign[i.dataset.b] || {})[i.dataset.r] || ''; return; } document.querySelectorAll('select[data-b]').forEach(sx => { if (![...sx.options].some(o => o.value === nm || o.textContent === nm)) { const o = document.createElement('option'); o.textContent = nm; sx.insertBefore(o, sx.querySelector('option[value=__new]')); } }); i.value = nm; } asgSave(i.dataset.b, i.dataset.r, i.value); }; });
   if ($('#saveMeta')) $('#saveMeta').onclick = async () => {
-    const assign = JSON.parse(JSON.stringify(s.assign || {})); document.querySelectorAll('input[data-b],select[data-b]').forEach(i => { const b = i.dataset.b; assign[b] = assign[b] || {}; assign[b][i.dataset.r] = i.value === '__new' ? '' : i.value.trim(); });
-    try { const r = await run('saveMeta', {id:s.id, assign, notes:$('#mNotes').value}); S.session = r; toast('Saved'); } catch (e) {}
+    const notes0 = $('#mNotes').value;
+    try { const r = await run('saveMeta', {id:s.id, notes:notes0}); S.session = r; toast('Saved'); } catch (e) {}
   };
   const pb = () => $('#pb').value;
   if ($('#rfL')) $('#rfL').onclick = refreshLinks;
@@ -828,7 +829,7 @@ function tabEncode() {
   if ($('#bpDet')) $('#bpDet').ontoggle = e => { S.bpClosed = !e.target.open; };
   if ($('#bpT')) $('#bpT').onclick = () => { S.bpAll = !S.bpAll; tabEncode(); };
   $('#eb').onchange = e => { S.brand = e.target.value; $('#eBy').value = (S.session.assign[S.brand] || {}).e || ''; fillEncode(); };
-  $('#eBy').onchange = async e => { const b = S.brand, as = JSON.parse(JSON.stringify(S.session.assign || {})); as[b] = Object.assign({}, as[b], {e:e.target.value.trim()}); try { const r = await run('saveMeta', {id:S.session.id, assign:as}); S.session = r; toast('Encoder name saved for ' + b); } catch (x) {} };
+  $('#eBy').onchange = async e => { const b = S.brand, as = JSON.parse(JSON.stringify(S.session.assign || {})); as[b] = Object.assign({}, as[b], {e:e.target.value.trim()}); try { const r = await run('saveMeta', {id:S.session.id, assignPatch:[{b, r:'e', v:e.target.value}]}); S.session = r; toast('Encoder name saved for ' + b); } catch (x) {} };
   $('#eq').oninput = e => { S.q = e.target.value; fillEncode(); };
   document.querySelectorAll('#ef button').forEach(b => b.onclick = () => { S.f = b.dataset.f; document.querySelectorAll('#ef button').forEach(x => x.classList.toggle('on', x === b)); fillEncode(); });
   if ($('#saveB')) $('#saveB').onclick = () => saveDirty().then(() => toast('Saved')).catch(() => {});
